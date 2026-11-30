@@ -67,11 +67,7 @@ module Simplekiq
 
     class << self
       def included(klass)
-        batch_job_class = Class.new(klass.superclass) do
-          include BaseBatch
-          include Sidekiq::Job
-        end
-        klass.const_set(BATCH_CLASS_NAME, batch_job_class)
+        klass.const_set(BATCH_CLASS_NAME, Class.new(BaseBatch))
 
         klass.extend ClassMethods
       end
@@ -79,10 +75,37 @@ module Simplekiq
 
     module ClassMethods
       def batch_sidekiq_options(options)
+        (@simplekiq_batch_sidekiq_options ||= {}).merge!(options)
+
         batch_class = const_get(BATCH_CLASS_NAME)
         batch_class.instance_eval do
           sidekiq_options(options)
         end
+      end
+
+      # Opt in to having the generated batch class (<Job>::SimplekiqBatch)
+      # inherit from this job's own superclass (e.g. ApplicationJob) instead of
+      # Simplekiq::BaseBatch. The batch class then picks up whatever the
+      # superclass provides: sidekiq_options defaults, logging hooks, etc.
+      #
+      # Without calling this, the batch class keeps inheriting from
+      # Simplekiq::BaseBatch and only gets Sidekiq's global default options.
+      #
+      # May be called before or after batch_sidekiq_options; options already set
+      # through batch_sidekiq_options are re-applied and take precedence over the
+      # superclass's options.
+      def batch_inherits_from_superclass!
+        explicit_options = @simplekiq_batch_sidekiq_options
+        batch_job_class = Class.new(superclass) do
+          # Re-including Sidekiq::Job in a subclass resets the inherited
+          # sidekiq_options, so only include it if the superclass lacks it.
+          include Sidekiq::Job unless superclass.include?(Sidekiq::Job)
+          include BatchPerform
+        end
+        batch_job_class.sidekiq_options(explicit_options) if explicit_options && !explicit_options.empty?
+
+        send(:remove_const, BATCH_CLASS_NAME)
+        const_set(BATCH_CLASS_NAME, batch_job_class)
       end
     end
 
@@ -135,7 +158,7 @@ module Simplekiq
     end
   end
 
-  module BaseBatch
+  module BatchPerform
     def perform(*args)
       module_parent_of_class.new.perform_batch(*args)
     end
@@ -147,5 +170,10 @@ module Simplekiq
       parent_name = (self.class.name =~ /::[^:]+\Z/) ? $`.freeze : nil
       parent_name ? Object.const_get(parent_name) : Object
     end
+  end
+
+  class BaseBatch
+    include Sidekiq::Job
+    include BatchPerform
   end
 end
