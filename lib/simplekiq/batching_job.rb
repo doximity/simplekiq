@@ -98,8 +98,11 @@ module Simplekiq
         explicit_options = @simplekiq_batch_sidekiq_options
         batch_job_class = Class.new(superclass) do
           # Re-including Sidekiq::Job in a subclass resets the inherited
-          # sidekiq_options, so only include it if the superclass lacks it.
-          include Sidekiq::Job unless superclass.include?(Sidekiq::Job)
+          # sidekiq_options, so only include it if the superclass lacks
+          # Sidekiq's class methods. Checking ancestry isn't enough: when
+          # Sidekiq::Job is included via a plain module, the superclass has it
+          # as an ancestor but never received the class methods.
+          include Sidekiq::Job unless superclass.respond_to?(:sidekiq_options)
           include BatchPerform
         end
         batch_job_class.sidekiq_options(explicit_options) if explicit_options && !explicit_options.empty?

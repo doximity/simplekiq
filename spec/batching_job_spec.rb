@@ -278,6 +278,54 @@ RSpec.describe Simplekiq::BatchingJob do
         end
       end
 
+      context "when the superclass gets Sidekiq::Job indirectly via a plain module" do
+        let(:shared_behavior) do
+          Module.new do
+            include Sidekiq::Job
+          end
+        end
+
+        let(:job_superclass) do
+          mod = shared_behavior
+          Class.new { include mod }
+        end
+
+        let(:test_job) do
+          Class.new(job_superclass) do
+            include Sidekiq::Job
+            include Simplekiq::BatchingJob
+
+            batch_sidekiq_options queue: "indirect"
+            batch_inherits_from_superclass!
+
+            def perform_batching(arg)
+              queue_batch(arg)
+            end
+
+            def perform_batch(arg)
+              Output.call(arg)
+            end
+          end
+        end
+
+        it "still gives the batch class Sidekiq's class methods" do
+          expect(job_superclass).not_to respond_to(:perform_async)
+          expect(TestJob::SimplekiqBatch).to respond_to(:perform_async)
+        end
+
+        it "applies batch_sidekiq_options" do
+          expect(TestJob::SimplekiqBatch.sidekiq_options).to include("queue" => "indirect")
+        end
+
+        it "runs batches" do
+          stub_const("Output", output = double("Output", call: nil))
+
+          test_job.new.perform("test")
+
+          expect(output).to have_received(:call).with("test")
+        end
+      end
+
       context "when the job has no explicit superclass" do
         let(:test_job) do
           Class.new do

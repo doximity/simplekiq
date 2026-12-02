@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   kill switches, etc.). Explicit `batch_sidekiq_options` still take precedence.
   Jobs that don't call it are unchanged. The including job's *own* per-class
   `sidekiq_options` are not inherited, since the batch class is a sibling of
-  the job, not a subclass of it.
+  the job, not a subclass of it. Works whether the superclass includes
+  `Sidekiq::Job` directly or indirectly via a shared module.
 
 ## [1.0.0]
 * Only support Sidekiq 7.1 and Sidekiq 8 (dropped support for older versions)
