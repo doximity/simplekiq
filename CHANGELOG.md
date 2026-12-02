@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0]
+* Added `batch_inherits_from_superclass!` to `Simplekiq::BatchingJob`. It is
+  **opt-in**: when called in a job class, the generated batch class
+  (`<Job>::SimplekiqBatch`) inherits from the including job's own superclass
+  (e.g. `ApplicationJob`) instead of `Simplekiq::BaseBatch`, so it picks up
+  whatever that superclass provides (sidekiq options defaults, logging hooks,
+  kill switches, etc.). Explicit `batch_sidekiq_options` still take precedence.
+  Jobs that don't call it are unchanged. The including job's *own* per-class
+  `sidekiq_options` are not inherited, since the batch class is a sibling of
+  the job, not a subclass of it. Works whether the superclass includes
+  `Sidekiq::Job` directly or indirectly via a shared module.
+
 ## [1.0.0]
 * Only support Sidekiq 7.1 and Sidekiq 8 (dropped support for older versions)
   [#42](https://github.com/doximity/simplekiq/pull/42)

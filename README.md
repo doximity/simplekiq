@@ -107,6 +107,17 @@ end
 
 See the [Simplekiq::BatchingJob](./lib/simplekiq/batching_job.rb) module itself for a description and example usage in the header comments. Nutshell is that you should use this if you're planning on making a batched asynchronous process as it shaves off a lot of ceremony and unexpressive structure. eg - Instead of having `BeerBottlerJob` which queues some number of `BeerBottlerBatchJob`s to handle the broken down sub-tasks you can just have `BeerBottlerJob` with a method for batching, executing individual batches, and a callback that gets run after all batches have completed successfully.
 
+By default the generated `SimplekiqBatch` class inherits from `Simplekiq::BaseBatch` and only gets Sidekiq's global default options. If your job has a base class (e.g. `ApplicationJob`) whose behavior the batch class should share, opt in with `batch_inherits_from_superclass!`:
+
+```ruby
+class MyBatchJob < ApplicationJob
+  include Simplekiq::BatchingJob
+  batch_inherits_from_superclass!
+
+  batch_sidekiq_options queue: "low" # still takes precedence over ApplicationJob's options
+end
+```
+
 ## History
 
 Simplekiq was initially released for private use within Doximity applications in Oct 2020 where it continued to be iterated on towards stability and general use until Jan 2022 when it was deemed settled enough for public release.
