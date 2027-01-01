@@ -15,7 +15,7 @@
 # #perform_batching should contain your code for breaking up your work into
 # smaller jobs. It handles all the Sidekiq::Batch boilerplate for you. Where
 # you would normally call ExampleBatchJob.perform_async you should use
-# #queue_batch. If you'd like to custommize the sidekiq batch object, you can
+# #queue_batch. If you'd like to customize the sidekiq batch object, you can
 # access it in perform_batching through the `sidekiq_batch` method.
 #
 # #perform_batch should contain the code that would be in your batch job. Under
@@ -118,7 +118,7 @@ module Simplekiq
       perform_batching(*args)
 
       # If we're part of an existing sidekiq batch make this a child batch
-      # This is necessary for it work with orchestration; we could add an option
+      # This is necessary for it to work with orchestration; we could add an option
       # to toggle the behavior on and off.
       if batch
         batch.jobs do
